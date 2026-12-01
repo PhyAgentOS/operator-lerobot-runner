@@ -11,6 +11,45 @@ LeRobot checkpoint ────────────────────�
 
 推理始终加载完整的 `pretrained_model/` 目录（权重、配置和 processor），而不是单独的权重或统计文件。
 
+## 节点接口与接线
+
+在 dataflow 中运行 LeRobot 策略，将动作回传给机器人或仿真器。另有离线模型转换与单次推理命令。
+
+| 运行入口 | 输入 | 输出 | 常见上游类型 | 常见下游类型 |
+| --- | --- | --- | --- | --- |
+| `lerobot infer` | `tick`, `policy_command`, `proprio_state`, `image/*`, `tool_in` (会话模式) | `action`, `policy_command_status`, `tool_out` (会话模式) | 机器人 / 传感器 / 评测节点 / Gateway | 机器人 / 仿真器 / Gateway |
+
+命令定义 · [pyproject.toml](pyproject.toml) (`lerobot`, `lerobot-infer-once`, `lerobot-infer`, `lerobot-convert`)
+
+端口定义 · [config.py](inference/config.py) · [main.py](inference/main.py) · [session_runner.py](inference/session_runner.py)
+
+示例接线
+
+- [examples/dora_sim_infer_act_7d_bin/dataflow.yaml](examples/dora_sim_infer_act_7d_bin/dataflow.yaml) — `task_robot/proprio_state` → `policy/proprio_state` · `policy/action` → `task_robot/action`
+- [examples/dora_infer_act_7d/dataflow.yaml](examples/dora_infer_act_7d/dataflow.yaml) — `task_robot/proprio_state` → `policy/proprio_state` · `policy/action` → `task_robot/action`
+
+### Endpoint 注册与 Tool 映射
+
+提供节点通过 `tool_out` 通告描述符，从 `tool_in` 接收 Gateway 消息。对外 Tool ID 由部署 profile 的 `tools.specs` 配置。
+
+在 `session_endpoint` 模式下启用注册。
+
+| Endpoint | Operation | 语义 | 功能 |
+| --- | --- | --- | --- |
+| `policy.runner` | `serve` | Session | 管理策略推理会话。 |
+
+描述符与注册实现 · [session_endpoint.py](inference/session_endpoint.py) · [endpoint_lease.py](inference/endpoint_lease.py) · [session_runner.py](inference/session_runner.py)
+
+### 版本适用范围
+
+| 分支 | 运行环境 | 对应版本源码 |
+| --- | --- | --- |
+| `master` | Forge 1.x | [pyproject.toml](pyproject.toml) · [接口实现](inference/session_endpoint.py) |
+| `stable/1.x` | Forge 1.x | [pyproject.toml](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/e10c177e66b1d3e6bdd7d064f943fc74e2881018/pyproject.toml) · [接口实现](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/e10c177e66b1d3e6bdd7d064f943fc74e2881018/inference/session_endpoint.py) |
+| `stable/lerobot-0-6-1` | Forge 1.x | [pyproject.toml](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/b1929a7383184ab396d32d44959629c2f5248c7b/pyproject.toml) · [接口实现](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/b1929a7383184ab396d32d44959629c2f5248c7b/inference/session_endpoint.py) |
+
+`master` 与 `stable/1.x` 使用 LeRobot 0.7.0，`stable/lerobot-0-6-1` 固定 LeRobot 0.6.1，三者均使用 Forge 1.x。
+
 ## Node、Endpoint 与 Tool API
 
 | 项目 | 当前实现 |

@@ -11,6 +11,45 @@ LeRobot checkpoint ────────────────────�
 
 Inference always loads the complete `pretrained_model/` directory (weights, configuration and processors), not individual weight/statistics files.
 
+## Node interfaces and wiring
+
+Run a LeRobot policy in a dataflow and send actions back to a robot or simulator. Use the separate conversion and single-inference commands for offline work.
+
+| Entry point | Inputs | Outputs | Typical upstream | Typical downstream |
+| --- | --- | --- | --- | --- |
+| `lerobot infer` | `tick`, `policy_command`, `proprio_state`, `image/*`, `tool_in` (session mode) | `action`, `policy_command_status`, `tool_out` (session mode) | robot / sensor / benchmark / gateway | robot / simulator / gateway |
+
+Declared commands · [pyproject.toml](pyproject.toml) (`lerobot`, `lerobot-infer-once`, `lerobot-infer`, `lerobot-convert`)
+
+Port definitions · [config.py](inference/config.py) · [main.py](inference/main.py) · [session_runner.py](inference/session_runner.py)
+
+Example connections
+
+- [examples/dora_sim_infer_act_7d_bin/dataflow.yaml](examples/dora_sim_infer_act_7d_bin/dataflow.yaml) — `task_robot/proprio_state` → `policy/proprio_state` · `policy/action` → `task_robot/action`
+- [examples/dora_infer_act_7d/dataflow.yaml](examples/dora_infer_act_7d/dataflow.yaml) — `task_robot/proprio_state` → `policy/proprio_state` · `policy/action` → `task_robot/action`
+
+### Endpoints and Tool bindings
+
+The provider announces its descriptor over `tool_out` and receives Gateway messages on `tool_in`. Public Tool IDs come from `tools.specs` in the deployment profile.
+
+Registration is enabled in `session_endpoint` mode.
+
+| Endpoint | Operation | Semantics | What it does |
+| --- | --- | --- | --- |
+| `policy.runner` | `serve` | Session | Manage an inference session. |
+
+Descriptor and registration · [session_endpoint.py](inference/session_endpoint.py) · [endpoint_lease.py](inference/endpoint_lease.py) · [session_runner.py](inference/session_runner.py)
+
+### Version lines
+
+| Branch | Runtime family | Source for this line |
+| --- | --- | --- |
+| `master` | Forge 1.x | [pyproject.toml](pyproject.toml) · [interface](inference/session_endpoint.py) |
+| `stable/1.x` | Forge 1.x | [pyproject.toml](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/e10c177e66b1d3e6bdd7d064f943fc74e2881018/pyproject.toml) · [interface](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/e10c177e66b1d3e6bdd7d064f943fc74e2881018/inference/session_endpoint.py) |
+| `stable/lerobot-0-6-1` | Forge 1.x | [pyproject.toml](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/b1929a7383184ab396d32d44959629c2f5248c7b/pyproject.toml) · [interface](https://github.com/PhyAgentOS/operator-lerobot-runner/blob/b1929a7383184ab396d32d44959629c2f5248c7b/inference/session_endpoint.py) |
+
+Both `master` and `stable/1.x` use LeRobot 0.7.0. The separate `stable/lerobot-0-6-1` line pins LeRobot 0.6.1. All three use Forge 1.x.
+
 ## Node, Endpoint and Tool API
 
 | Item | Current implementation |
